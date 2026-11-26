@@ -75,3 +75,18 @@ def test_cero_explicado(tmp_path):
     assert "ninguno satisface la ecuación" in diag.explain()
     d2 = Diagnostics()
     assert "ni un identificador" in d2.explain()
+
+
+def test_extract_objects_formatos():
+    from core.articlemeta import extract_objects
+    assert extract_objects([{"code": "a"}, 3]) == [{"code": "a"}]
+    assert extract_objects({"objects": [{"code": "a"}]}) == [{"code": "a"}]
+    assert extract_objects({"per": {"code": "per"}, "scl": {"code": "scl"}}) == [{"code": "per"}, {"code": "scl"}]
+    assert extract_objects({"code": "x"}) == [{"code": "x"}]
+    assert extract_objects("texto") == [] and extract_objects(None) == [] and extract_objects(5) == []
+
+
+def test_parse_json_no_dict_no_revienta():
+    for bad in ("x", None, [], 3):
+        r = parse_article_json(bad, "per")
+        assert r.title is None

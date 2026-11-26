@@ -20,6 +20,21 @@ def _first(lst, key="_"):
     return None
 
 
+def extract_objects(data) -> list:
+    """Normaliza respuestas de formas distintas a una lista de dicts, sin asumir el formato:
+    lista | {'objects': [...]} | {'items'|'results'|'data': [...]} | dict de dicts | dict único."""
+    if isinstance(data, list):
+        return [x for x in data if isinstance(x, dict)]
+    if isinstance(data, dict):
+        for k in ("objects", "items", "results", "data"):
+            if isinstance(data.get(k), list):
+                return [x for x in data[k] if isinstance(x, dict)]
+        if data and all(isinstance(v, dict) for v in data.values()):
+            return list(data.values())
+        return [data] if data else []
+    return []
+
+
 def _year(v) -> Optional[int]:
     if v and str(v)[:4].isdigit():
         return int(str(v)[:4])
@@ -32,8 +47,10 @@ def parse_article_json(data: dict, collection: str | None = None, url: str | Non
     Mapeo asumido (a confirmar con respuesta real): v880=PID, v237=DOI, v12=títulos [{l,_}],
     v83=resúmenes [{l,a}], v85=palabras clave [{l,k}], v10=autores [{s,n}], v65=fecha,
     v35/v400=ISSN, v71=tipo documental; revista en data['title'] v100."""
-    art = data.get("article") or {}
-    jr = data.get("title") or {}
+    if not isinstance(data, dict):
+        data = {}
+    art = data.get("article") if isinstance(data.get("article"), dict) else {}
+    jr = data.get("title") if isinstance(data.get("title"), dict) else {}
     pid = data.get("code") or _first(art.get("v880")) or ""
     col = data.get("collection") or collection or ""
     titles = {}
@@ -78,11 +95,10 @@ class ArticleMetaClient:
         res = self.http.get(f"{self.base}/collection/")
         if res.ok:
             try:
-                data = res.json()
-                items = data if isinstance(data, list) else data.get("objects", [])
-                self._domains = {c.get("code"): c.get("domain") for c in items if isinstance(c, dict)}
+                items = extract_objects(res.json())
+                self._domains = {c.get("code"): c.get("domain") for c in items if c.get("code")}
             except ValueError:
-                pass
+                self.http.diag.http_error("json_invalido:collection")
         return res
 
     def domain(self, collection: str):
@@ -111,8 +127,9 @@ class ArticleMetaClient:
             except ValueError:
                 self.http.diag.http_error("json_invalido:identifiers")
                 return
-            objs = data.get("objects", []) if isinstance(data, dict) else data
+            objs = extract_objects(data)
             if not objs:
+                self.http.diag.note(f"[{collection}] identifiers sin objetos reconocibles: {str(data)[:150]!r}")
                 return
             for o in objs:
                 yield o

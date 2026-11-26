@@ -57,8 +57,13 @@ with tab_probe:
         from main import cmd_probe
         import argparse, io, contextlib
         buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            code = cmd_probe(argparse.Namespace(collection=p_col, pid=p_pid or None), current_settings())
+        try:
+            with contextlib.redirect_stdout(buf):
+                code = cmd_probe(argparse.Namespace(collection=p_col, pid=p_pid or None), current_settings())
+        except Exception as e:  # la prueba nunca debe tumbar la app: se muestra el error real
+            import traceback
+            code = 1
+            buf.write("\nERROR INESPERADO EN LA PRUEBA:\n" + traceback.format_exc())
         (st.success if code == 0 else st.error)("APROBADO" if code == 0 else "NO APROBADO")
         st.code(buf.getvalue())
         rep = Path(current_settings().exports_dir) / "informe_primer_articulo.md"

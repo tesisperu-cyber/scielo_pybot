@@ -91,7 +91,9 @@ def cmd_probe(a, s):
 
     r = am.collections()
     (out / "collections.raw").write_bytes(r.content or (r.error or "").encode())
-    step("1. Colecciones (ArticleMeta)", r.ok, f"HTTP {r.status} {r.content_type} {r.error or ''}".strip())
+    prev = r.content[:200].decode("utf-8", "replace").replace("\n", " ") if r.content else ""
+    step("1. Colecciones (ArticleMeta)", r.ok,
+         f"HTTP {r.status} {r.content_type} {r.error or ''} | {len(am._domains)} colecciones reconocidas | inicio={prev!r}".strip())
     pid, col = a.pid, a.collection
     if not pid:
         ids = am.identifiers_page(col, 0, 5)
@@ -99,12 +101,13 @@ def cmd_probe(a, s):
         objs = []
         if ids.ok:
             try:
-                d = ids.json()
-                objs = d.get("objects", []) if isinstance(d, dict) else d
+                from core.articlemeta import extract_objects
+                objs = extract_objects(ids.json())
             except ValueError:
                 pass
-        step("2. Identificadores", bool(objs), f"HTTP {ids.status}; {len(objs)} objetos; muestra={objs[:1]}")
-        pid = objs[0].get("code") if objs else None
+        iprev = ids.content[:200].decode("utf-8", "replace") if ids.content else ids.error
+        step("2. Identificadores", bool(objs), f"HTTP {ids.status}; {len(objs)} objetos; inicio={iprev!r}")
+        pid = (objs[0].get("code") or objs[0].get("pid")) if objs else None
     if not pid:
         step("3. Metadatos", False, "sin PID: no se puede continuar")
     else:

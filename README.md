@@ -29,6 +29,13 @@ jupyter notebook notebooks/scielo_demo.ipynb
 `exports/informe_primer_articulo.md` y los crudos en `exports/probe/`. **Envíeme esa carpeta/informe**
 si algún paso falla y ajusto el parser con la respuesta real.
 
+## Interfaz web (Streamlit)
+```powershell
+streamlit run app.py
+```
+Pestañas: prueba real, búsqueda con panel de diagnóstico y exportación, probar ecuación, analizar un XML subido.
+Para Streamlit Cloud: *Main file path* = `app.py`. Ojo: no está verificado que ese servidor alcance SciELO; use la pestaña «Prueba real» para comprobarlo.
+
 ## Uso
 ```powershell
 python main.py check-equation "(educ* OR ensino) AND ""inteligencia artificial""" "La inteligencia artificial en la educación"
